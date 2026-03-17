@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Eco AI Analyzer</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f7f0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 40px;
+      width: 100%;
+      max-width: 560px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.1);
+    }
+
+    h1 {
+      color: #1a5c2a;
+      font-size: 28px;
+      margin-bottom: 8px;
+    }
+
+    p.subtitle {
+      color: #666;
+      margin-bottom: 28px;
+      font-size: 15px;
+    }
+
+    textarea {
+      width: 100%;
+      height: 120px;
+      padding: 14px;
+      border: 2px solid #d0e8d0;
+      border-radius: 10px;
+      font-size: 15px;
+      resize: none;
+      outline: none;
+      transition: border 0.2s;
+    }
+
+    textarea:focus { border-color: #2e7d32; }
+
+    button {
+      margin-top: 16px;
+      width: 100%;
+      padding: 14px;
+      background: #2e7d32;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button:hover { background: #1a5c2a; }
+    button:disabled { background: #aaa; cursor: not-allowed; }
+
+    .result {
+      margin-top: 24px;
+      padding: 20px;
+      border-radius: 10px;
+      display: none;
+    }
+
+    .result.eco { background: #e8f5e9; border: 2px solid #2e7d32; }
+    .result.needs { background: #fff3e0; border: 2px solid #f57c00; }
+
+    .result h2 { font-size: 20px; margin-bottom: 8px; }
+    .result.eco h2 { color: #1a5c2a; }
+    .result.needs h2 { color: #e65100; }
+
+    .result p { color: #444; font-size: 14px; margin-top: 4px; }
+
+    .error {
+      margin-top: 16px;
+      padding: 14px;
+      background: #ffebee;
+      border: 2px solid #c62828;
+      border-radius: 10px;
+      color: #b71c1c;
+      display: none;
+      font-size: 14px;
+    }
+
+    .loading { text-align: center; color: #666; margin-top: 16px; display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>🌱 Eco AI Analyzer</h1>
+    <p class="subtitle">
+      Describe your project or activity and our AI will
+      analyze its environmental impact.
+    </p>
+
+    <textarea
+      id="inputText"
+      placeholder="e.g. our city uses solar panels and wind turbines to power all public buildings..."
+    ></textarea>
+
+    <button id="analyzeBtn" onclick="analyze()">Analyze Impact</button>
+
+    <div class="loading" id="loading">⏳ Analyzing...</div>
+
+    <div class="result" id="result">
+      <h2 id="resultLabel"></h2>
+      <p id="resultConfidence"></p>
+      <p id="resultTime"></p>
+    </div>
+
+    <div class="error" id="error"></div>
+  </div>
+
+  <script>
+    const API_URL = "https://hackathon-practice-w99t.onrender.com";
+
+    async function analyze() {
+      const text = document.getElementById("inputText").value.trim();
+      const btn = document.getElementById("analyzeBtn");
+      const loading = document.getElementById("loading");
+      const result = document.getElementById("result");
+      const error = document.getElementById("error");
+
+      // Reset UI
+      result.style.display = "none";
+      error.style.display = "none";
+
+      // Validate input
+      if (!text) {
+        showError("Please enter some text first.");
+        return;
+      }
+
+      // Show loading state
+      btn.disabled = true;
+      btn.textContent = "Analyzing...";
+      loading.style.display = "block";
+
+      try {
+        const response = await fetch(`${API_URL}/predict`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: text })
+        });
+
+        if (!response.ok) {
+          throw new Error(`Server error: ${response.status}`);
+        }
+
+        const data = await response.json();
+        showResult(data);
+
+      } catch (err) {
+        showError(`Could not reach the API. Check your connection. (${err.message})`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Analyze Impact";
+        loading.style.display = "none";
+      }
+    }
+
+    function showResult(data) {
+      const result = document.getElementById("result");
+      const isEco = data.label === "eco-friendly";
+
+      result.className = `result ${isEco ? "eco" : "needs"}`;
+      document.getElementById("resultLabel").textContent =
+        isEco ? "✅ Eco Friendly" : "⚠️ Needs Improvement";
+      document.getElementById("resultConfidence").textContent =
+        `Confidence: ${Math.round(data.confidence * 100)}%`;
+      document.getElementById("resultTime").textContent =
+        `Response time: ${data.response_time_ms}ms`;
+
+      result.style.display = "block";
+    }
+
+    function showError(msg) {
+      const error = document.getElementById("error");
+      error.textContent = msg;
+      error.style.display = "block";
+    }
+
+    // Allow Enter key to trigger analysis
+    document.addEventListener("keydown", function(e) {
+      if (e.key === "Enter" && e.ctrlKey) analyze();
+    });
+  </script>
+</body>
+</html>
